@@ -22,9 +22,10 @@ const INSTRUCTIONS = [
   "Prices are net or gross, depending on the price setting of the account; every invoice states which in prices_include_tax. The tax rate and everything else not given come from the account's settings. Amounts in results are decimal strings such as \"119.00\".",
   "Invoices are created as drafts and are not sent: tell the user to review and send them in BillingEngine, using the app_url in the result.",
   "Nothing can be deleted through this server.",
+  "For revenue, profit, open amounts, VAT and rankings use the get_ tools instead of adding up lists. Revenue can mean money received (get_profits, income) or amounts invoiced (get_invoiced_revenue): always say which one you report, and whether it is net or gross.",
 ].join(" ");
 
-const server = new McpServer({ name: "billingengine", version: "0.2.3" }, { instructions: INSTRUCTIONS });
+const server = new McpServer({ name: "billingengine", version: "0.3.0" }, { instructions: INSTRUCTIONS });
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const page = z.number().int().min(1).optional().describe("Page of the list, starting at 1");
@@ -280,5 +281,85 @@ server.registerTool(
   },
   (filters) => respond(() => client.get("/payments", filters)),
 );
+
+const range = {
+  after: date.optional().describe("First day of the range, defaults to 1 January of the current year, or of the year of an earlier before"),
+  before: date.optional().describe("Last day of the range, defaults to 31 December of the current year, or of the year of a later after"),
+};
+
+const byInterval = {
+  ...range,
+  interval: z
+    .enum(["month", "quarter", "year"])
+    .optional()
+    .describe("Length of the periods, defaults to month. The range is widened to whole periods"),
+};
+
+const ranking = { ...range, page, per_page: z.number().int().min(1).max(100).optional().describe("Use 5 for a top five") };
+
+type Report = [name: string, path: string, title: string, description: string, input: Record<string, z.ZodType>];
+
+const reports: Report[] = [
+  [
+    "get_profits",
+    "/profits",
+    "Get income, expenses and profit",
+    "Money received (payments and cash revenues), expenses, depreciations and profit per period and in total, net and gross, as on the dashboard. In the current year the interval year counts the depreciations of the whole year, month and quarter only up to and including the current one.",
+    byInterval,
+  ],
+  [
+    "get_invoiced_revenue",
+    "/invoiced_revenue",
+    "Get invoiced revenue",
+    "Sent invoices by invoice date per period and in total, net and gross. Drafts and cancelled invoices are left out.",
+    byInterval,
+  ],
+  [
+    "get_open_amounts",
+    "/open_amounts",
+    "Get open amounts",
+    "What is open today, what of it is overdue and what of that a reminder was sent for, net and gross.",
+    {},
+  ],
+  [
+    "get_vat_balance",
+    "/vat_balance",
+    "Get the VAT balance",
+    "Output tax, input tax and balance. Without a range it covers the current period of the VAT return; give both after and before or neither, at most ten years apart. If unassigned_bookings is above 0, say that the balance leaves them out and that the tax report in BillingEngine lists them.",
+    {
+      after: date.optional().describe("First day of the range"),
+      before: date.optional().describe("Last day of the range"),
+    },
+  ],
+  [
+    "get_customer_shares",
+    "/customer_shares",
+    "Get income per customer",
+    "Money received per customer in a range, largest first, negative amounts included, with the total of everything received.",
+    ranking,
+  ],
+  [
+    "get_article_sales",
+    "/article_sales",
+    "Get sales per article",
+    "Quantity and amount invoiced per article in a range, largest first, with the total.",
+    ranking,
+  ],
+  [
+    "get_expense_shares",
+    "/expense_shares",
+    "Get expenses per category",
+    "Tax deductible expenses per category in a range, largest first, with the total.",
+    ranking,
+  ],
+];
+
+for (const [name, path, title, description, inputSchema] of reports) {
+  server.registerTool(
+    name,
+    { title, description, inputSchema, outputSchema: output, annotations: READ },
+    (filters) => respond(() => client.get(path, filters as Record<string, string | number | undefined>)),
+  );
+}
 
 await server.connect(new StdioServerTransport());

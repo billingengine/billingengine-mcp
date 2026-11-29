@@ -12,6 +12,8 @@ Create customers and invoices, look up open invoices and record payments in
 >
 > "Which invoices are overdue?"
 >
+> "What was my revenue in September?"
+>
 > "Acme paid invoice 2610030028, record the payment."
 
 BillingEngine is invoicing software for freelancers and small businesses with
@@ -23,6 +25,7 @@ and runs on your computer.
 
 - **Billing by conversation:** have Claude or Cursor create a customer and a draft invoice from a
   sentence, then review and send it in BillingEngine.
+- **Key figures:** ask for revenue, profit, open amounts, the VAT balance or your best customers.
 - **Chasing payments:** ask which invoices are open or overdue and record incoming payments.
 - **E-invoices:** download an invoice as PDF or as a structured XML e-invoice (XRechnung,
   ZUGFeRD / Factur-X, EN 16931), for example to pass it on to your tax advisor or a customer's
@@ -80,6 +83,13 @@ Use the same `command`, `args` and `env` as above in the MCP settings of your cl
 | `download_invoice` | Saves the PDF or the XML e-invoice to your Downloads folder |
 | `record_payment` | Records a payment for sent invoices |
 | `list_payments` | Lists payments, optionally for one invoice |
+| `get_profits` | Income, expenses and profit per month, quarter or year |
+| `get_invoiced_revenue` | Invoiced revenue by invoice date |
+| `get_open_amounts` | Open, overdue and reminded amounts |
+| `get_vat_balance` | Output tax, input tax and balance |
+| `get_customer_shares` | Income per customer, largest first |
+| `get_article_sales` | Quantity and sales per article |
+| `get_expense_shares` | Expenses per category |
 
 ## What it does and does not do
 
@@ -91,6 +101,7 @@ Use the same `command`, `args` and `env` as above in the MCP settings of your cl
 - New invoices count towards the monthly invoice maximum of your plan.
 - The API allows 60 requests per minute per key.
 - Your key stays on your computer and is only sent to BillingEngine.
+- What the assistant asks for, such as customer data, invoices and revenue, is passed to the provider of your AI assistant. Check its privacy terms before you connect the server.
 
 If a key is ever exposed, create a new one under **Settings > API keys**. The old key stops working
 immediately. The settings also show when the key was last used.

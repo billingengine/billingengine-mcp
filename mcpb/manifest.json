@@ -2,9 +2,9 @@
   "manifest_version": "0.3",
   "name": "billingengine",
   "display_name": "BillingEngine",
-  "version": "0.2.3",
-  "description": "Create invoices and customers and record payments in BillingEngine from any MCP client.",
-  "long_description": "Connects Claude and other MCP clients to your BillingEngine account. Create customers and draft invoices, look up open invoices, save invoice PDFs and e-invoices and record payments. Invoices are created as drafts and nothing can be deleted. Needs a paid BillingEngine plan and an API key that you create under Settings > API keys.",
+  "version": "0.3.0",
+  "description": "Create invoices, record payments and ask for revenue figures in BillingEngine from any MCP client.",
+  "long_description": "Connects Claude and other MCP clients to your BillingEngine account. Create customers and draft invoices, look up open invoices, save invoice PDFs and e-invoices, record payments and ask for revenue, profit, open amounts and other key figures. Invoices are created as drafts and nothing can be deleted. Needs a paid BillingEngine plan and an API key that you create under Settings > API keys.",
   "author": { "name": "Timo Kleemann", "url": "https://www.billingengine.com" },
   "homepage": "https://www.billingengine.com/en/mcp",
   "documentation": "https://www.billingengine.com/en/api",
@@ -40,7 +40,14 @@
     { "name": "get_invoice", "description": "Returns one invoice with items, tax breakdown and status" },
     { "name": "download_invoice", "description": "Saves the PDF or the XML e-invoice of an invoice on this computer" },
     { "name": "record_payment", "description": "Records a payment for sent invoices" },
-    { "name": "list_payments", "description": "Lists payments, optionally for one invoice" }
+    { "name": "list_payments", "description": "Lists payments, optionally for one invoice" },
+    { "name": "get_profits", "description": "Income, expenses and profit per month, quarter or year" },
+    { "name": "get_invoiced_revenue", "description": "Invoiced revenue by invoice date" },
+    { "name": "get_open_amounts", "description": "Open, overdue and reminded amounts" },
+    { "name": "get_vat_balance", "description": "Output tax, input tax and balance" },
+    { "name": "get_customer_shares", "description": "Income per customer, largest first" },
+    { "name": "get_article_sales", "description": "Quantity and sales per article" },
+    { "name": "get_expense_shares", "description": "Expenses per category" }
   ],
   "compatibility": { "runtimes": { "node": ">=20" } }
 }

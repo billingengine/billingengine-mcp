@@ -2,19 +2,19 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.billingengine/mcp",
   "title": "BillingEngine",
-  "description": "Create invoices and customers and record payments in BillingEngine from any MCP client.",
+  "description": "Invoices, customers, payments and revenue figures of BillingEngine from any MCP client.",
   "websiteUrl": "https://www.billingengine.com/en/mcp",
   "repository": {
     "url": "https://github.com/billingengine/billingengine-mcp",
     "source": "github"
   },
-  "version": "0.2.3",
+  "version": "0.3.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "billingengine-mcp",
-      "version": "0.2.3",
+      "version": "0.3.0",
       "transport": {
         "type": "stdio"
       },
