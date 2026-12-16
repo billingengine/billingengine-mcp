@@ -78,11 +78,30 @@ Use the same `command`, `args` and `env` as above in the MCP settings of your cl
 | `update_customer` | Changes a customer |
 | `create_invoice` | Creates a **draft** invoice for a customer |
 | `update_invoice` | Changes a draft invoice |
-| `list_invoices` | Lists invoices, filtered by status, type, customer, number, identifier or date |
+| `list_invoices` | Lists invoices, searched by words and filtered by status, type, customer, amount or date, with sums |
 | `get_invoice` | Returns one invoice with items, tax breakdown and status |
 | `download_invoice` | Saves the PDF or the XML e-invoice to your Downloads folder |
 | `record_payment` | Records a payment for sent invoices |
-| `list_payments` | Lists payments, optionally for one invoice |
+| `list_payments` | Lists payments, searched by words and filtered by invoice, customer, amount or date, with sums |
+| `list_quotes` | Lists quotes, filtered by status, customer, amount or date, with sums |
+| `create_quote` | Creates a **draft** quote for a customer |
+| `update_quote` | Changes a draft quote |
+| `list_reminders` | Lists reminders and dunning letters (they are created in BillingEngine itself) |
+| `list_articles` | Lists articles |
+| `create_article` | Creates an article |
+| `update_article` | Changes an article |
+| `list_expenses` | Lists expenses, filtered by category, supplier, amount or date, with sums |
+| `create_expense` | Creates an expense with its items |
+| `update_expense` | Changes an expense that is not locked |
+| `list_projects` | Lists projects |
+| `create_project` | Creates a project for a customer |
+| `update_project` | Changes a project |
+| `list_tasks` | Lists tasks with their total and the part not charged yet |
+| `create_task` | Creates a task in a project |
+| `update_task` | Changes a task |
+| `list_revenues` | Lists revenues that do not come from an invoice, with sums |
+| `create_revenue` | Records a revenue that does not come from an invoice |
+| `update_revenue` | Changes a revenue that is not locked |
 | `get_profits` | Income, expenses and profit per month, quarter or year |
 | `get_invoiced_revenue` | Invoiced revenue by invoice date |
 | `get_open_amounts` | Open, overdue and reminded amounts |
@@ -93,7 +112,7 @@ Use the same `command`, `args` and `env` as above in the MCP settings of your cl
 
 ## What it does and does not do
 
-- Invoices are created as **drafts**. Nothing is sent to your customers; you review and send
+- Invoices and quotes are created as **drafts**. Nothing is sent to your customers; you review and send
   the invoice in BillingEngine. Every result contains a link to open the draft.
 - Prices are net or gross, as set in your account; every invoice says which. Amounts in results are decimal strings such as `"119.00"`. Number, language, texts, VAT treatment and payment terms come from your
   account settings, exactly as in the invoice form.

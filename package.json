@@ -1,8 +1,8 @@
 {
   "name": "billingengine-mcp",
   "mcpName": "com.billingengine/mcp",
-  "version": "0.3.0",
-  "description": "MCP server for BillingEngine: create customers and invoices, look up invoices, record payments and ask for revenue and profit from Claude, Cursor and other MCP clients.",
+  "version": "0.4.0",
+  "description": "MCP server for BillingEngine: create customers, invoices, quotes, articles, expenses, projects, tasks and revenues, look up invoices, record payments and ask for revenue and profit from Claude, Cursor and other MCP clients.",
   "keywords": [
     "mcp",
     "model-context-protocol",

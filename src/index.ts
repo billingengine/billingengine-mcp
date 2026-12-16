@@ -21,14 +21,15 @@ const INSTRUCTIONS = [
   "Look a customer up with find_customers before creating an invoice and never guess a customer id; ask which one is meant when several match.",
   "Prices are net or gross, depending on the price setting of the account; every invoice states which in prices_include_tax. The tax rate and everything else not given come from the account's settings. Amounts in results are decimal strings such as \"119.00\".",
   "Invoices are created as drafts and are not sent: tell the user to review and send them in BillingEngine, using the app_url in the result.",
-  "Nothing can be deleted through this server.",
+  "Quotes, articles, expenses, projects, tasks and revenues can be listed, created and changed too; quotes are created as drafts as well. Nothing can be deleted through this server.",
   "For revenue, profit, open amounts, VAT and rankings use the get_ tools instead of adding up lists. Revenue can mean money received (get_profits, income) or amounts invoiced (get_invoiced_revenue): always say which one you report, and whether it is net or gross.",
 ].join(" ");
 
-const server = new McpServer({ name: "billingengine", version: "0.3.0" }, { instructions: INSTRUCTIONS });
+const server = new McpServer({ name: "billingengine", version: "0.4.0" }, { instructions: INSTRUCTIONS });
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const page = z.number().int().min(1).optional().describe("Page of the list, starting at 1");
+const perPage = z.number().int().min(1).max(100).optional();
 
 const address = z.object({
   line_1: z.string().describe("Street and number"),
@@ -183,10 +184,15 @@ server.registerTool(
   {
     title: "List invoices",
     description:
-      "Lists invoices, newest first. Status: draft, open (sent and unpaid), overdue (open and past due), paid, uncollectible, cancelled or cancellation (a credit note that cancels an invoice, once sent). Type: invoice or credit_note.",
+      "Lists invoices, newest first, with sums over all matches per currency. Status: draft, open (sent, unpaid and not yet due), overdue (open and past due), remindable (overdue and without a running reminder), paid, uncollectible, cancelled or cancellation (a credit note that cancels an invoice, once sent). Type: invoice or credit_note.",
     inputSchema: {
-      status: z.enum(["draft", "open", "overdue", "paid", "uncollectible", "cancelled", "cancellation"]).optional(),
+      query: z.string().optional().describe("Words of the number, reference, texts, items and customer; every word has to match"),
+      status: z
+        .enum(["draft", "open", "overdue", "remindable", "paid", "uncollectible", "cancelled", "cancellation"])
+        .optional(),
       type: z.enum(["invoice", "credit_note"]).optional(),
+      min_gross_amount: z.number().optional(),
+      max_gross_amount: z.number().optional(),
       customer_id: z.number().int().optional(),
       number: z.string().optional(),
       external_id: z.string().optional().describe("Find the invoice with this identifier from another system"),
@@ -274,13 +280,239 @@ server.registerTool(
   "list_payments",
   {
     title: "List payments",
-    description: "Lists recorded payments, newest first, optionally only those for one invoice.",
-    inputSchema: { invoice_id: z.number().int().optional(), page },
+    description: "Lists recorded payments, newest first, with sums over all matches per currency.",
+    inputSchema: {
+      query: z.string().optional().describe("Words of the number, external id, the numbers of the invoices and the customer"),
+      invoice_id: z.number().int().optional(),
+      customer_id: z.number().int().optional(),
+      number: z.string().optional(),
+      external_id: z.string().optional(),
+      after: date.optional(),
+      before: date.optional(),
+      min_gross_amount: z.number().optional(),
+      max_gross_amount: z.number().optional(),
+      page,
+      per_page: perPage,
+    },
     outputSchema: output,
     annotations: READ,
   },
   (filters) => respond(() => client.get("/payments", filters)),
 );
+
+
+// Quotes, articles, expenses, projects, tasks and revenues: the same lists and the same writing for each.
+const query = z.string().optional().describe("Words to look for; every word has to match");
+const externalId = z.string().optional().describe("Identifier of the record in another system, unique per account");
+const amountRange = { min_gross_amount: z.number().optional(), max_gross_amount: z.number().optional() };
+const dateRange = { after: date.optional(), before: date.optional() };
+const taxRate = z.number().optional().describe("VAT rate in percent");
+
+type Resource = {
+  path: string;
+  singular: string;
+  plural: string;
+  list: { description: string; filters: Record<string, z.ZodType> };
+  fields: Record<string, z.ZodType>;
+  create: string;
+  update: string;
+};
+
+function listFor(resource: Resource) {
+  server.registerTool(
+    `list_${resource.plural}`,
+    {
+      title: `List ${resource.plural}`,
+      description: resource.list.description,
+      inputSchema: { query, ...resource.list.filters, external_id: externalId, page, per_page: perPage },
+      outputSchema: output,
+      annotations: READ,
+    },
+    (filters) => respond(() => client.get(resource.path, filters as Record<string, string | number | undefined>)),
+  );
+}
+
+function writeFor(resource: Resource) {
+  const optional = Object.fromEntries(Object.entries(resource.fields).map(([name, type]) => [name, type.optional()]));
+  server.registerTool(
+    `create_${resource.singular}`,
+    {
+      title: `Create ${resource.singular === "expense" ? "an" : "a"} ${resource.singular}`,
+      description: resource.create,
+      inputSchema: { ...resource.fields, external_id: externalId },
+      outputSchema: output,
+      annotations: WRITE,
+    },
+    (input) => respond(() => client.post(resource.path, input)),
+  );
+  server.registerTool(
+    `update_${resource.singular}`,
+    {
+      title: `Update ${resource.singular === "expense" ? "an" : "a"} ${resource.singular}`,
+      description: resource.update,
+      inputSchema: { id: z.number().int(), ...optional, external_id: externalId },
+      outputSchema: output,
+      annotations: UPDATE,
+    },
+    ({ id, ...changes }) => respond(() => client.patch(`${resource.path}/${id}`, changes)),
+  );
+}
+
+const resources: Resource[] = [
+  {
+    path: "/articles",
+    singular: "article",
+    plural: "articles",
+    list: { description: "Lists articles by name; the search matches name, description, number, unit and group.", filters: {} },
+    fields: {
+      name: z.string(),
+      description: z.string().optional(),
+      price: z.number().describe("Net or gross, as set in the account"),
+      tax_rate: z.number().optional().describe("One of the VAT rates of the account; the default tax if left out"),
+      unit_code: z.string().optional().describe("UN/ECE unit code such as C62 (piece) or HUR (hour)"),
+      article_group_id: z.number().int().optional(),
+    },
+    create: "Creates an article. The number is assigned automatically.",
+    update: "Changes the given fields of an article; fields that are left out stay as they are.",
+  },
+  {
+    path: "/expenses",
+    singular: "expense",
+    plural: "expenses",
+    list: {
+      description:
+        "Lists expenses, newest first, with sums over all matches per currency (cancelled expenses left out).",
+      filters: { ...dateRange, number: z.string().optional(), ...amountRange, expense_category_id: z.number().int().optional(), supplier_id: z.number().int().optional() },
+    },
+    fields: {
+      supplier_name: z.string().optional(),
+      date: date.optional().describe("Defaults to the usual date of the account"),
+      notes: z.string().optional(),
+      expense_category_id: z.number().int().optional(),
+      items: z
+        .array(
+          z.object({
+            title: z.string(),
+            gross_amount: z.number().describe("What was paid for it, gross"),
+            tax_rate: taxRate.describe("VAT rate in percent, the default tax rate of the account if left out"),
+          }),
+        )
+        .min(1),
+    },
+    create: "Creates an expense with its items. Each item needs a title and a gross amount.",
+    update: "Changes an expense that is not locked. Passing items replaces all items, so send the complete list.",
+  },
+  {
+    path: "/projects",
+    singular: "project",
+    plural: "projects",
+    list: { description: "Lists projects by name.", filters: { customer_id: z.number().int().optional(), ...dateRange, number: z.string().optional() } },
+    fields: { name: z.string(), customer_id: z.number().int(), notes: z.string().optional() },
+    create: "Creates a project for a customer. Find the customer with find_customers first.",
+    update: "Changes the given fields of a project; fields that are left out stay as they are.",
+  },
+  {
+    path: "/tasks",
+    singular: "task",
+    plural: "tasks",
+    list: {
+      description:
+        "Lists tasks (services to be charged later), newest first, with their total and what of it is not charged yet.",
+      filters: {
+        project_id: z.number().int().optional(),
+        charged: z.boolean().optional(),
+        ...dateRange,
+        number: z.string().optional(),
+        min_total: z.number().optional(),
+        max_total: z.number().optional(),
+      },
+    },
+    fields: {
+      name: z.string(),
+      project_id: z.number().int().describe("Find the project with list_projects first"),
+      description: z.string().optional(),
+      date: date.optional().describe("Defaults to today"),
+      quantity: z.number().optional().describe("Defaults to 1"),
+      unit_code: z.string().optional().describe("Defaults to hours (HUR)"),
+      price: z.number().optional().describe("Net price per unit, defaults to the default price of the account"),
+    },
+    create: "Creates a task in a project.",
+    update: "Changes the given fields of a task; fields that are left out stay as they are.",
+  },
+  {
+    path: "/revenues",
+    singular: "revenue",
+    plural: "revenues",
+    list: {
+      description: "Lists revenues (income that does not come from an invoice), newest first, with sums over all matches (cancelled left out).",
+      filters: { customer_id: z.number().int().optional(), ...dateRange, number: z.string().optional(), ...amountRange },
+    },
+    fields: {
+      title: z.string(),
+      gross_amount: z.number().positive(),
+      tax_rate: z.number().describe("VAT rate in percent"),
+      date: date.optional().describe("Defaults to today"),
+      notes: z.string().optional(),
+      customer_id: z.number().int().optional(),
+    },
+    create: "Records a revenue that does not come from an invoice. The amount is gross.",
+    update: "Changes a revenue that is not locked; fields that are left out stay as they are.",
+  },
+  {
+    path: "/quotes",
+    singular: "quote",
+    plural: "quotes",
+    list: {
+      description: "Lists quotes, newest first, with sums over all matches per currency. Status: draft, open (sent), accepted, rejected or cancelled.",
+      filters: {
+        status: z.enum(["draft", "open", "accepted", "rejected", "cancelled"]).optional(),
+        customer_id: z.number().int().optional(),
+        ...dateRange,
+        number: z.string().optional(),
+        ...amountRange,
+      },
+    },
+    fields: {
+      customer_id: z.number().int(),
+      items: z.array(item).min(1),
+      date: date.optional().describe("Defaults to today"),
+      valid_days: z.number().int().min(0).optional().describe("How long the quote is valid"),
+      opening_text: z.string().optional(),
+      closing_text: z.string().optional(),
+      project_id: z.number().int().optional(),
+    },
+    create: "Creates a draft quote for a customer. Number, language, texts and VAT treatment come from the account settings. The quote is not sent.",
+    update: "Changes a draft quote. Passing items replaces all items, so send the complete list. Quotes that were sent cannot be changed.",
+  },
+];
+
+server.registerTool(
+  "list_reminders",
+  {
+    title: "List reminders",
+    description:
+      "Lists reminders and dunning letters, newest first, with sums over all matches per currency. Level 0 is a payment reminder, 1 and 2 are dunning letters. Reminders cannot be created through this server: the reminder form of BillingEngine chooses invoices, level, deadline and charges by the rules of the account.",
+    inputSchema: {
+      query,
+      status: z.enum(["draft", "sent", "cancelled"]).optional(),
+      level: z.number().int().min(0).max(2).optional(),
+      customer_id: z.number().int().optional(),
+      invoice_id: z.number().int().optional(),
+      ...dateRange,
+      number: z.string().optional(),
+      page,
+      per_page: perPage,
+    },
+    outputSchema: output,
+    annotations: READ,
+  },
+  (filters) => respond(() => client.get("/reminders", filters)),
+);
+
+for (const resource of resources) {
+  listFor(resource);
+  writeFor(resource);
+}
 
 const range = {
   after: date.optional().describe("First day of the range, defaults to 1 January of the current year, or of the year of an earlier before"),
